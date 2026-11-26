@@ -2,6 +2,11 @@ const { Router } = require('express');
 const { randomUUID } = require('node:crypto');
 const { z } = require('zod');
 const prisma = require('../config/prisma');
+const {
+  decryptSensitiveValue,
+  encryptSensitiveValue,
+} = require('../security/sensitive-data');
+const { deleteReportByRegistrationNumber } = require('../services/delete-report');
 
 const router = Router();
 const reportStatuses = [
@@ -101,7 +106,9 @@ function toReport(row) {
     id: row.registrationNumber,
     reporter: {
       name: row.reporterName,
-      nik: row.reporterNik || '',
+      nik: row.reporterNik
+        ? decryptSensitiveValue(row.reporterNik, 'DeathReport.reporterNik')
+        : '',
       email: isEmail ? row.reporterContact : '',
       phone: isEmail ? '' : row.reporterContact,
       relation: row.relation,
@@ -110,7 +117,7 @@ function toReport(row) {
     },
     deceased: {
       fullName: row.deceasedName,
-      nik: row.deceasedNik,
+      nik: decryptSensitiveValue(row.deceasedNik, 'DeathReport.deceasedNik'),
       gender: row.gender,
       dateOfBirth: row.dateOfBirth || '',
       dateOfDeath: row.dateOfDeath,
@@ -174,7 +181,10 @@ router.post('/', async (req, res) => {
         id,
         registrationNumber,
         ...reportData,
-        reporterNik: input.data.reporterNik || null,
+        reporterNik: input.data.reporterNik
+          ? encryptSensitiveValue(input.data.reporterNik, 'DeathReport.reporterNik')
+          : null,
+        deceasedNik: encryptSensitiveValue(input.data.deceasedNik, 'DeathReport.deceasedNik'),
         dateOfBirth: input.data.dateOfBirth || null,
         reporterProfileId: reporterProfile?.id,
       },
@@ -237,13 +247,8 @@ router.delete('/:id', async (req, res) => {
   }
 
   try {
-    const report = await prisma.deathReport.findUnique({
-      where: { registrationNumber: id.data },
-      select: { id: true },
-    });
-    if (!report) return res.status(404).json({ error: 'Pengajuan tidak ditemukan.' });
-
-    await prisma.deathReport.delete({ where: { id: report.id } });
+    const deleted = await deleteReportByRegistrationNumber(prisma, id.data);
+    if (!deleted) return res.status(404).json({ error: 'Pengajuan tidak ditemukan.' });
     return res.status(204).end();
   } catch (error) {
     console.error('Gagal menghapus pengajuan:', error);
