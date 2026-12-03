@@ -1,4 +1,10 @@
-require('dotenv').config();
+const fs = require('node:fs');
+const path = require('node:path');
+const localEnv = path.resolve(process.cwd(), '.env');
+const backendEnv = path.resolve(process.cwd(), 'backend', '.env');
+const envPath = fs.existsSync(backendEnv) ? backendEnv : localEnv;
+
+require('dotenv').config({ path: envPath });
 
 const { PrismaPg } = require('@prisma/adapter-pg');
 const { PrismaClient } = require('@prisma/client');

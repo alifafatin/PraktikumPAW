@@ -1,0 +1,548 @@
+openapi: 3.1.0
+info:
+  title: Surkem Death Reports API
+  version: 1.0.0
+  description: |
+    API v1 for death reports and their linked reporter profiles. The local
+    Next.js application serves this API under /api/v1. The API currently
+    follows the application's existing authorization behavior; do not expose
+    personal data to untrusted networks without appropriate access control.
+servers:
+  - url: http://localhost:3000/api/v1
+    description: Local Next.js application
+security: []
+tags:
+  - name: Reports
+    description: Death reports and their linked reporter profiles
+paths:
+  /reports:
+    get:
+      tags: [Reports]
+      operationId: listDeathReports
+      summary: List death reports
+      description: |
+        Returns reports ordered by submission time, newest first. `limit` and
+        its Indonesian alias `batas` are mutually exclusive. Unrecognized
+        query parameters are rejected.
+      parameters:
+        - in: query
+          name: page
+          description: One-based page number.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          description: Page size. Do not send this together with `batas`.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 25
+        - in: query
+          name: batas
+          description: Alias for `limit`; do not send both parameters.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+        - in: query
+          name: status
+          description: Filter by the exact report status.
+          schema:
+            $ref: '#/components/schemas/ReportStatus'
+      responses:
+        '200':
+          description: Paginated report collection.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reports, pagination]
+                properties:
+                  reports:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeathReport'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [Reports]
+      operationId: createDeathReport
+      summary: Create a death report
+      description: |
+        Creates a report and encrypts the submitted NIK values before storage.
+        Zod trims the fields that have trim validation; unknown object fields
+        are stripped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDeathReport'
+      responses:
+        '201':
+          description: Report created.
+          headers:
+            Location:
+              description: Absolute URL of the created report resource.
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report]
+                properties:
+                  report:
+                    $ref: '#/components/schemas/DeathReport'
+        '400':
+          description: Request body is malformed JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: A unique report value conflicts with an existing record.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /reports/{registrationNumber}:
+    parameters:
+      - $ref: '#/components/parameters/RegistrationNumber'
+    get:
+      tags: [Reports]
+      operationId: getDeathReportByRegistrationNumber
+      summary: Get a death report
+      responses:
+        '200':
+          description: Report found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report]
+                properties:
+                  report:
+                    $ref: '#/components/schemas/DeathReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [Reports]
+      operationId: patchDeathReportByRegistrationNumber
+      summary: Partially update a death report
+      description: |
+        At least one of `status`, `rtRwSignature`, `dukcapilIssuance`, or
+        `notes` is required. Empty objects for the JSON fields are allowed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDeathReport'
+      responses:
+        '200':
+          description: Report updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report]
+                properties:
+                  report:
+                    $ref: '#/components/schemas/DeathReport'
+        '400':
+          description: Invalid registration number or malformed JSON.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Reports]
+      operationId: deleteDeathReportByRegistrationNumber
+      summary: Delete a death report
+      description: |
+        Returns no response body on success. A foreign-key constraint failure
+        is reported as a conflict; the current schema has no child relation to
+        DeathReport.
+      responses:
+        '204':
+          description: Report deleted; no response body.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: A foreign-key constraint prevents deletion.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /reports/{registrationNumber}/reporter-profile:
+    parameters:
+      - $ref: '#/components/parameters/RegistrationNumber'
+    get:
+      tags: [Reports]
+      operationId: getReporterProfileForDeathReport
+      summary: Get the report's linked reporter profile
+      description: Returns only the linked profile's `nama` and `phone`.
+      responses:
+        '200':
+          description: Linked profile found.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [profile]
+                properties:
+                  profile:
+                    $ref: '#/components/schemas/ReporterProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: Report not found or no reporter profile is linked.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  parameters:
+    RegistrationNumber:
+      in: path
+      name: registrationNumber
+      required: true
+      description: Public string identifier; this is not the Prisma CUID field.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 100
+  responses:
+    BadRequest:
+      description: Invalid path or query parameter, or malformed request JSON.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Valid JSON failed request-body validation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Report not found.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: Request could not be completed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status, detail, instance]
+      properties:
+        type:
+          type: string
+          const: 'about:blank'
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          description: Optional validation issues with body, path, or query pointers.
+          items:
+            type: object
+            required: [pointer, detail]
+            properties:
+              pointer:
+                type: string
+              detail:
+                type: string
+    ReportStatus:
+      type: string
+      enum:
+        - DRAFT_ENCRYPTED
+        - AWAITING_RTRW_APPROVAL
+        - ED25519_SIGNED
+        - PROCESSING_DUKCAPIL
+        - CERTIFICATE_ISSUED
+    AssignedOfficer:
+      type: object
+      required:
+        - rt
+        - rw
+        - kelurahan
+        - kecamatan
+        - city
+        - officerName
+        - officerPhone
+        - officerEmail
+        - publicKeyEd25519
+      properties:
+        rt: { type: string }
+        rw: { type: string }
+        kelurahan: { type: string }
+        kecamatan: { type: string }
+        city: { type: string }
+        officerName: { type: string }
+        officerPhone: { type: string }
+        officerEmail: { type: string }
+        publicKeyEd25519: { type: string }
+    DocumentNames:
+      type: object
+      required: [ktpDeceasedName, kkDeceasedName, hospitalLetterName]
+      properties:
+        ktpDeceasedName: { type: string, minLength: 1, maxLength: 255 }
+        kkDeceasedName: { type: string, minLength: 1, maxLength: 255 }
+        hospitalLetterName: { type: string, minLength: 1, maxLength: 255 }
+    ReportDocuments:
+      type: object
+      properties:
+        ktpDeceasedName: { type: string }
+        kkDeceasedName: { type: string }
+        hospitalLetterName: { type: string }
+        ktpReporterName: { type: string }
+        encryptionAlgorithm:
+          type: string
+          const: AES-256-GCM
+        payloadHashAes256Gcm: { type: string }
+        ivHex: { type: string }
+        encryptionTimestamp: { type: string }
+      additionalProperties: {}
+    JsonObject:
+      type: object
+      additionalProperties: {}
+    CreateDeathReport:
+      type: object
+      description: |
+        Unknown object fields are accepted by Zod and stripped. String fields
+        with trim validation are trimmed before their length or pattern checks.
+      required:
+        - reporterName
+        - reporterNik
+        - reporterContact
+        - authMethod
+        - relation
+        - deceasedName
+        - deceasedNik
+        - gender
+        - dateOfBirth
+        - dateOfDeath
+        - timeOfDeath
+        - placeOfDeath
+        - causeOfDeath
+        - address
+        - rt
+        - rw
+        - kelurahan
+        - kecamatan
+        - city
+        - assignedRTRW
+        - documentNames
+        - consent
+      properties:
+        reporterName: { type: string, minLength: 1, maxLength: 120 }
+        reporterNik:
+          type: string
+          pattern: '^\s*(?:\d{16})?\s*$'
+          description: After trimming, either empty or exactly 16 digits.
+        reporterContact:
+          type: string
+          minLength: 1
+          maxLength: 254
+          description: |
+            For email authMethod, must match the application's email regex.
+            For whatsapp, removing non-digits must leave 8 to 15 digits.
+        authMethod:
+          type: string
+          enum: [email, whatsapp]
+        relation: { type: string, minLength: 1, maxLength: 120 }
+        deceasedName: { type: string, minLength: 1, maxLength: 120 }
+        deceasedNik:
+          type: string
+          pattern: '^\s*\d{16}\s*$'
+          description: Exactly 16 digits after trimming.
+        gender:
+          type: string
+          enum: [Laki-laki, Perempuan]
+        dateOfBirth:
+          type: string
+          pattern: '^\s*(?:\d{4}-\d{2}-\d{2})?\s*$'
+          description: |
+            After trimming, empty or a valid calendar date. Zod additionally
+            validates calendar dates before persisting.
+        dateOfDeath:
+          type: string
+          format: date
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+        timeOfDeath: { type: string, minLength: 1, maxLength: 20 }
+        placeOfDeath: { type: string, minLength: 1, maxLength: 160 }
+        causeOfDeath: { type: string, minLength: 1, maxLength: 500 }
+        address: { type: string, minLength: 1, maxLength: 300 }
+        rt: { type: string, minLength: 1, maxLength: 10 }
+        rw: { type: string, minLength: 1, maxLength: 10 }
+        kelurahan: { type: string, minLength: 1, maxLength: 120 }
+        kecamatan: { type: string, minLength: 1, maxLength: 120 }
+        city: { type: string, minLength: 1, maxLength: 120 }
+        assignedRTRW:
+          $ref: '#/components/schemas/AssignedOfficer'
+        documentNames:
+          $ref: '#/components/schemas/DocumentNames'
+        consent:
+          type: boolean
+          const: true
+      allOf:
+        - if:
+            properties:
+              authMethod:
+                const: email
+          then:
+            properties:
+              reporterContact:
+                pattern: '^\s*[^\s@]+@[^\s@]+\.[^\s@]+\s*$'
+        - if:
+            properties:
+              authMethod:
+                const: whatsapp
+          then:
+            properties:
+              reporterContact:
+                description: Remove non-digits; the remaining value must contain 8 to 15 digits.
+    UpdateDeathReport:
+      type: object
+      minProperties: 1
+      properties:
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        rtRwSignature:
+          $ref: '#/components/schemas/JsonObject'
+        dukcapilIssuance:
+          $ref: '#/components/schemas/JsonObject'
+        notes:
+          type: string
+          maxLength: 1000
+          description: Trimmed by Zod before persistence.
+    DeathReport:
+      type: object
+      required:
+        - id
+        - reporter
+        - deceased
+        - status
+        - assignedRTRW
+        - submittedAt
+        - documents
+      properties:
+        id: { type: string }
+        reporter:
+          type: object
+          required: [name, nik, email, phone, relation, authMethod, isVerified]
+          properties:
+            name: { type: string }
+            nik: { type: string }
+            email: { type: string }
+            phone: { type: string }
+            relation: { type: string }
+            authMethod:
+              type: string
+              enum: [email, whatsapp]
+            isVerified: { type: boolean }
+            verifiedAt: { type: string }
+        deceased:
+          type: object
+          required:
+            - fullName
+            - nik
+            - gender
+            - dateOfBirth
+            - dateOfDeath
+            - timeOfDeath
+            - causeOfDeath
+            - placeOfDeath
+            - address
+            - rt
+            - rw
+            - kelurahan
+            - kecamatan
+            - city
+          properties:
+            fullName: { type: string }
+            nik: { type: string }
+            gender:
+              type: string
+              enum: [Laki-laki, Perempuan]
+            dateOfBirth: { type: string }
+            dateOfDeath: { type: string }
+            timeOfDeath: { type: string }
+            causeOfDeath: { type: string }
+            placeOfDeath: { type: string }
+            address: { type: string }
+            rt: { type: string }
+            rw: { type: string }
+            kelurahan: { type: string }
+            kecamatan: { type: string }
+            city: { type: string }
+        status:
+          $ref: '#/components/schemas/ReportStatus'
+        assignedRTRW:
+          $ref: '#/components/schemas/AssignedOfficer'
+        submittedAt:
+          type: string
+          format: date-time
+        documents:
+          $ref: '#/components/schemas/ReportDocuments'
+        rtRwSignature:
+          $ref: '#/components/schemas/JsonObject'
+        dukcapilIssuance:
+          $ref: '#/components/schemas/JsonObject'
+        notes:
+          type: string
+    ReporterProfile:
+      type: object
+      required: [nama, phone]
+      properties:
+        nama: { type: string }
+        phone: { type: string }
+    Pagination:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 50 }
+        total: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }

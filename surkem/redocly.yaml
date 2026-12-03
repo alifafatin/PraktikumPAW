@@ -1,0 +1,8 @@
+extends:
+  - recommended
+rules:
+  info-license: off
+  no-server-example.com: off
+apis:
+  death-reports:
+    root: docs/api/openapi.yaml
