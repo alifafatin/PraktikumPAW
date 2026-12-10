@@ -116,4 +116,44 @@ router.post('/login', loginLimiter, async (req, res) => {
   }
 });
 
+router.get('/session', async (req, res) => {
+  const authorization = req.get('authorization') || '';
+  const tokenMatch = /^Bearer\s+(\S+)$/i.exec(authorization);
+  if (!tokenMatch) {
+    return res.status(401).json({ error: 'Sesi tidak valid.' });
+  }
+
+  let claims;
+  try {
+    claims = jwt.verify(tokenMatch[1], getJwtSecret(), {
+      issuer: 'surkem-backend',
+      audience: 'surkem-web',
+    });
+  } catch (error) {
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({ error: 'Sesi tidak valid.' });
+    }
+    throw error;
+  }
+
+  if (typeof claims === 'string') {
+    return res.status(401).json({ error: 'Sesi tidak valid.' });
+  }
+
+  const userId = Number(claims.sub);
+  if (!Number.isSafeInteger(userId) || userId < 1) {
+    return res.status(401).json({ error: 'Sesi tidak valid.' });
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, email: true, nama: true },
+  });
+  if (!user) {
+    return res.status(401).json({ error: 'Sesi tidak valid.' });
+  }
+
+  return res.json({ user });
+});
+
 module.exports = router;

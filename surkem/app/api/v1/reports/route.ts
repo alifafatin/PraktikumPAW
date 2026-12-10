@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { revalidateTag } from 'next/cache';
 import { createDeathReportSchema } from '@/lib/schemas/death-report-api';
 import { toDeathReport, type DeathReportRow } from '@/lib/api/death-report';
 import prisma from '../../../../backend/src/config/prisma';
@@ -206,6 +207,7 @@ export async function POST(request: Request) {
       },
     });
 
+    revalidateTag('DeathReport', 'max');
     const location = new URL(
       `/api/v1/reports/${encodeURIComponent(registrationNumber)}`,
       request.url

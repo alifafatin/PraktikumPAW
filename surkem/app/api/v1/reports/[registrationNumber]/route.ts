@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { revalidateTag } from 'next/cache';
 import { toDeathReport } from '@/lib/api/death-report';
 import prisma from '../../../../../backend/src/config/prisma';
 import {
@@ -141,6 +142,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       where: { registrationNumber: id.data },
       data: input.data,
     });
+    revalidateTag('DeathReport', 'max');
     return Response.json({ report: toDeathReport(row) });
   } catch (error) {
     if (isPrismaError(error, 'P2025')) {
@@ -178,6 +180,7 @@ export async function DELETE(request: Request, { params }: RouteContext) {
     await prisma.deathReport.delete({
       where: { registrationNumber: id.data },
     });
+    revalidateTag('DeathReport', 'max');
     return new Response(null, { status: 204 });
   } catch (error) {
     if (isPrismaError(error, 'P2025')) {

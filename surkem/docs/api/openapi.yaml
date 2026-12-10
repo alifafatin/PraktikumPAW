@@ -14,7 +14,35 @@ security: []
 tags:
   - name: Reports
     description: Death reports and their linked reporter profiles
+  - name: Weather
+    description: Current weather from Open-Meteo
 paths:
+  /cuaca:
+    get:
+      tags: [Weather]
+      operationId: ambilCuaca
+      summary: Get current weather near campus
+      responses:
+        '200':
+          description: Current temperature and observation time.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suhuC, waktu]
+                properties:
+                  suhuC:
+                    type: number
+                    example: 31.2
+                  waktu:
+                    type: string
+                    example: '2026-10-16T15:30'
+        '503':
+          description: Weather service is unavailable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /reports:
     get:
       tags: [Reports]

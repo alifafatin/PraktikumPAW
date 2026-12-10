@@ -6,6 +6,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "db:generate": "prisma generate",
+    "db:test": "dotenv -e .env.test -- prisma migrate deploy",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:encrypt-existing": "node scripts/encrypt-existing-report-niks.js",
@@ -27,6 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "dotenv-cli": "^11.1.0",
     "prisma": "^7.10.1"
   }
 }
