@@ -1,16 +1,15 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import BadgeStatus from "@/components/BadgeStatus";
 import { findSuratByNoRegis } from "@/lib/data";
 
-export const instant = false;
-
 interface PublicStatusPageProps {
   params: Promise<{ noRegis: string }>;
 }
 
-export default async function PublicStatusPage({ params }: PublicStatusPageProps) {
+async function PublicStatusContent({ params }: PublicStatusPageProps) {
   await connection();
   const { noRegis } = await params;
   if (!/^SRK-\d{8}-[A-F0-9]{6}$/.test(noRegis)) notFound();
@@ -81,5 +80,19 @@ export default async function PublicStatusPage({ params }: PublicStatusPageProps
         </div>
       </section>
     </main>
+  );
+}
+
+export default function PublicStatusPage({ params }: PublicStatusPageProps) {
+  return (
+    <Suspense
+      fallback={
+        <p className="p-8 text-center text-sm text-slate-600">
+          Memuat status pengajuan...
+        </p>
+      }
+    >
+      <PublicStatusContent params={params} />
+    </Suspense>
   );
 }

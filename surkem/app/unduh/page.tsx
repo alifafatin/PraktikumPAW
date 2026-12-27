@@ -4,8 +4,6 @@ import { connection } from "next/server";
 import { getDaftarSurat } from "@/lib/data";
 import BadgeStatus from "@/components/BadgeStatus";
 
-export const instant = false;
-
 interface CatalogPageProps {
   searchParams?: Promise<{ q?: string }>;
 }

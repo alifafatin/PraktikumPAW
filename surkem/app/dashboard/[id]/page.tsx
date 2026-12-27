@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sesiWajib } from '@/lib/dal';
@@ -7,13 +7,11 @@ import { cariPengajuanUntuk } from '@/lib/layanan/death-report';
 import BadgeStatus from '@/components/BadgeStatus';
 import ApprovalActions from './ApprovalActions';
 
-export const instant = false;
-
 interface DashboardDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function DashboardDetailPage({ params }: DashboardDetailPageProps) {
+async function DashboardDetailContent({ params }: DashboardDetailPageProps) {
   // Next.js 16 (React 19) requires awaiting dynamic route params
   const { id } = await params;
 
@@ -286,5 +284,19 @@ export default async function DashboardDetailPage({ params }: DashboardDetailPag
         </span>
       </div>
     </div>
+  );
+}
+
+export default function DashboardDetailPage({ params }: DashboardDetailPageProps) {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+          <p className="text-sm text-slate-600">Memuat rincian berkas pengajuan...</p>
+        </div>
+      }
+    >
+      <DashboardDetailContent params={params} />
+    </Suspense>
   );
 }

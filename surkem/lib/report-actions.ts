@@ -1,5 +1,6 @@
 'use server';
 
+import { updateTag } from 'next/cache';
 import { z } from 'zod';
 import type { CertificateStatus, DeathReport } from '@/types';
 import { ambilSesi } from '@/lib/dal';
@@ -81,7 +82,9 @@ export async function saveDeathReport(
   }
 
   try {
-    return { data: await buatPengajuanUntuk(pengguna, parsedInput.data) };
+    const created = await buatPengajuanUntuk(pengguna, parsedInput.data);
+    updateTag('DeathReport');
+    return { data: created };
   } catch (error) {
     console.error('Gagal menyimpan pengajuan melalui Server Action:', error);
     return { error: 'Pengajuan gagal disimpan. Coba lagi nanti.' };
@@ -154,6 +157,7 @@ export async function updateDeathReport(
       where: { id: existing.id },
       data: parsedInput.data,
     });
+    updateTag('DeathReport');
     return { data: toDeathReport(updated) };
   } catch (error) {
     console.error('Gagal memperbarui pengajuan melalui Server Action:', error);
@@ -179,6 +183,7 @@ export async function deleteDeathReport(id: string): Promise<ActionResult<true>>
     if (!deleted) {
       return { error: 'Pengajuan tidak ditemukan di database.' };
     }
+    updateTag('DeathReport');
     return { data: true };
   } catch (error) {
     console.error('Gagal menghapus pengajuan melalui Server Action:', error);
